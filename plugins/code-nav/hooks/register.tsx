@@ -66,6 +66,7 @@ import {
   SIDEBAR_MIN_WIDTH,
   SIDEBAR_WIDTH_STORE_KEY,
   TABS_MODE_STORE_KEY,
+  DISMISSED_LANGUAGE_HINTS_STORE_KEY,
   SHOW_TOOL_NAME,
   TEXT_SEARCH_MATCH_LIMIT,
   WHEEL_TICK_LINES,
@@ -83,8 +84,9 @@ import { activeTabOf, NO_TABS, restoredTabsOf, savedTabsOf, tabsAfterActivating,
 import type { TabClosing, TabView } from './tabs'
 import { preparePaletteSource, searchPalette } from './palette-search'
 import type { PaletteSource } from './palette-search'
-import { symbolsOfFileInAnyLanguage } from './languages'
-import { pathFromRoot, writtenPlaceOf, writtenSymbolOf } from './place-request'
+import { navigatedLanguageOfPath, symbolsOfFileInAnyLanguage } from './languages'
+import { programmingLanguageNameOfPath } from './outline/generic-outline'
+import { isWrittenAsPath, pathFromRoot, writtenPlaceOf, writtenSymbolOf } from './place-request'
 import { firstMatchIndexFrom, isCaseSensitiveText, textMatchesInLines } from './text-search'
 import { lineNumberTypedIn } from './text-position'
 import { escapedForRegularExpression, isClassLikeKind, labelOfSymbol, wholeNamePattern } from './symbol-names'
@@ -130,6 +132,7 @@ const inlineNoteAtom = atom({ plugin: 'code-nav', key: 'inlineNote' } as const, 
 const selectedLinesAtom = atom({ plugin: 'code-nav', key: 'selectedLines' } as const, null)
 const scrolledColumnsAtom = atom({ plugin: 'code-nav', key: 'scrolledColumns' } as const, 0)
 const bookmarksAtom = atom({ plugin: 'code-nav', key: 'bookmarks' } as const, [])
+const dismissedLanguageHintsAtom = atom({ plugin: 'code-nav', key: 'dismissedLanguageHints' } as const, [])
 const isHelpShownAtom = atom({ plugin: 'code-nav', key: 'isHelpShown' } as const, false)
 const isIndexingAtom = atom({ plugin: 'code-nav', key: 'isIndexing' } as const, false)
 const indexSummaryAtom = atom({ plugin: 'code-nav', key: 'indexSummary' } as const, null)
@@ -1453,6 +1456,13 @@ async function pressResultRow($: EngineInterface, rowIndex: number): Promise<voi
   await peekResultRow($, rowIndex)
 }
 
+// The programming language of a file read by its names only, unless the person said they know.
+async function unsupportedLanguageNameOf($: EngineInterface, path: string): Promise<string | null> {
+  const languageName = navigatedLanguageOfPath(path) === null ? programmingLanguageNameOfPath(path) : null
+
+  return languageName === null || (await read($, dismissedLanguageHintsAtom)).includes(languageName) ? null : languageName
+}
+
 // --- The palette --------------------------------------------------------------------------------------------------------
 
 function symbolsOfShownFile(): SymbolEntry[] {
@@ -1567,7 +1577,8 @@ async function openPalette($: EngineInterface, mode: PaletteMode, initialQuery =
     lastTextScope = requestedTextScope
   }
   const textScope: TextSearchScope = shownFile === null ? 'project' : lastTextScope
-  await update($, paletteAtom, () => ({ mode, textScope, query: initialQuery, initialQuery, selectedIndex, fieldNumber, items }))
+  const searchedFromLine = shownFile === null ? 1 : clampedTopLine(await read($, topLineAtom), shownFile.lines.length, lastDrawnLayout.codeRows)
+  await update($, paletteAtom, () => ({ mode, textScope, query: initialQuery, initialQuery, selectedIndex, fieldNumber, items, searchedFromLine }))
   await update($, isHelpShownAtom, () => false)
   await takeKeyboardAfterClick($)
   focusAfterNextDrawing($, paletteFieldKey(fieldNumber))
@@ -1614,7 +1625,7 @@ async function updatePaletteQuery($: EngineInterface, query: string): Promise<vo
   const items = paletteItemsFor(palette.mode, query)
   await update($, paletteAtom, current => (current === null ? null : { ...current, query, selectedIndex: 0, items }))
   if (palette.mode === 'textSearch' && palette.textScope === 'file') {
-    await showMatchesInShownFile($, query)
+    await showMatchesInShownFile($, query, palette.searchedFromLine)
   }
 }
 
@@ -1641,9 +1652,9 @@ function titleOfMatchesInFile(text: string, fileName: string): string {
 }
 
 // The search in the file shown answers as the text is typed: every match listed under the code and lit in it, the
-// code scrolled to the first match from where it was read. A text of spaces alone is no search: the field emptied
-// takes away the matches it listed, and leaves any other list as it was.
-async function showMatchesInShownFile($: EngineInterface, text: string): Promise<void> {
+// code scrolled to the first match from the line it was read from. A text of spaces alone is no search: the field
+// emptied takes away the matches it listed, and leaves any other list as it was.
+async function showMatchesInShownFile($: EngineInterface, text: string, searchedFromLine: number): Promise<void> {
   const file = shownFile
   if (file === null) {
     return
@@ -1676,7 +1687,7 @@ async function showMatchesInShownFile($: EngineInterface, text: string): Promise
     isTruncated,
     note: matches.length === 0 ? `"${text}" is not written in ${fileName}.` : null,
   })
-  const firstMatch = matches[firstMatchIndexFrom(matches, await read($, topLineAtom))]
+  const firstMatch = matches[firstMatchIndexFrom(matches, searchedFromLine)]
   if (firstMatch !== undefined) {
     await update($, topLineAtom, topLine => topLineShowing(firstMatch.line, topLine, true))
   }
@@ -1694,7 +1705,7 @@ async function setTextScope($: EngineInterface, textScope: TextSearchScope): Pro
   lastTextScope = textScope
   await update($, paletteAtom, current => (current === null ? null : { ...current, textScope }))
   const textScopeEffects: Record<TextSearchScope, () => Promise<void>> = {
-    file: () => showMatchesInShownFile($, palette.query),
+    file: () => showMatchesInShownFile($, palette.query, palette.searchedFromLine),
     project: async () => {
       if ((await read($, resultsPanelAtom))?.kind === 'textSearch') {
         await update($, resultsPanelAtom, () => null)
@@ -1755,11 +1766,11 @@ async function submitPalette($: EngineInterface, query: string): Promise<void> {
       }
       const submittedSearches: Record<TextSearchScope, () => Promise<void>> = {
         file: async () => {
-          await showMatchesInShownFile($, query)
+          await showMatchesInShownFile($, query, palette.searchedFromLine)
           const resultsPanel = await read($, resultsPanelAtom)
           const matches = resultsPanel?.kind === 'textSearch' ? resultsPanel.rows : []
           if (matches.length > 0) {
-            await openResultRow($, firstMatchIndexFrom(matches, await read($, topLineAtom)))
+            await openResultRow($, firstMatchIndexFrom(matches, palette.searchedFromLine))
           }
         },
         project: () => searchTextInProject($, query),
@@ -1894,6 +1905,11 @@ function paneActions($: EngineInterface): PaneActions {
     submitFilesFilter: query => submitFilesFilter($, query),
     openFilesFilterItem: itemIndex => afterTakingKeyboard(() => openFilesFilterItem($, itemIndex)),
     dismissNotice: () => clearNotice($),
+    dismissLanguageHint: async languageName => {
+      const dismissedLanguageNames = [...new Set([...(await read($, dismissedLanguageHintsAtom)), languageName])]
+      await update($, dismissedLanguageHintsAtom, () => dismissedLanguageNames)
+      await $.store.set(DISMISSED_LANGUAGE_HINTS_STORE_KEY, dismissedLanguageNames).catch(() => undefined)
+    },
     setSelectionAside: () => setSelectionAside($),
     toggleBookmark: line => afterTakingKeyboard(() => toggleBookmark($, line)),
     removeBookmarkOfRow: rowIndex => afterTakingKeyboard(() => removeBookmarkOfRow($, rowIndex)),
@@ -1991,6 +2007,20 @@ async function showWrittenPath($: EngineInterface, projectWorkspace: EngineWorks
     return { isShown: true, description: `${onlyFile}${line ?? place.line ? ` line ${shownLine}` : ''}` }
   }
 
+  const kindOfPath = await $.fs
+    .stat(absolutePathOf(projectWorkspace.root, path))
+    .then(stat => stat.kind)
+    .catch(() => null)
+  if (kindOfPath !== null) {
+    const whyNotShownByKind: Record<typeof kindOfPath, string> = {
+      file: `${path} is not a text file.`,
+      dir: `${path} is a folder: give a file in it.`,
+      other: `${path} is not a file.`,
+    }
+
+    return { isShown: false, description: whyNotShownByKind[kindOfPath] }
+  }
+
   return { isShown: false, description: `${path} does not exist in the project${sameEnding.length > 1 ? `; ${sameEnding.length} files end like it: ${sameEnding.slice(0, 5).join(', ')}` : ''}.` }
 }
 
@@ -2038,7 +2068,7 @@ async function showCommandArguments($: EngineInterface, commandArguments: string
   const place = writtenPlaceOf(written)
   const path = pathFromRoot(projectWorkspace.root, place.path)
   const isFileOfProject = path !== null && (projectWorkspace.index().fileSet.has(path) || (await projectWorkspace.readFile(path)) !== null)
-  const outcome = isFileOfProject
+  const outcome = isFileOfProject || isWrittenAsPath(written)
     ? await showRequested($, { path: written, line: null, symbol: null }, true)
     : await showRequested($, { path: null, line: null, symbol: written }, true)
   if (outcome.isShown) {
@@ -2147,6 +2177,7 @@ async function readPaneSnapshot($: EngineInterface): Promise<PaneSnapshot> {
     resultsPanel: await read($, resultsPanelAtom),
     peek: await currentPeek($),
     notice: await read($, noticeAtom),
+    unsupportedLanguageName: file === null ? null : await unsupportedLanguageNameOf($, file.path),
     inlineNote: await read($, inlineNoteAtom),
     selectedLines: await read($, selectedLinesAtom),
     scrolledColumns: await read($, scrolledColumnsAtom),
@@ -2177,6 +2208,10 @@ export const register: Register = (on, options) => {
     await update($, keyboardLayoutAtom, () => keyboardLayout)
     $.clock.every(CURRENT_FILE_POLL_MS, () => reloadShownFileWhenChanged($))
     $.clock.every(SELECTION_POLL_MS, () => followSelectedLines($))
+    const savedDismissedLanguageHints: unknown = await $.store.get(DISMISSED_LANGUAGE_HINTS_STORE_KEY).catch(() => undefined)
+    if (Array.isArray(savedDismissedLanguageHints)) {
+      await update($, dismissedLanguageHintsAtom, () => savedDismissedLanguageHints.filter(name => typeof name === 'string'))
+    }
     const savedTabsMode = await $.store.get(TABS_MODE_STORE_KEY).catch(() => undefined)
     if (savedTabsMode === 'drawer' || savedTabsMode === 'pinned') {
       await update($, tabsModeAtom, () => savedTabsMode)
@@ -2368,8 +2403,8 @@ export const register: Register = (on, options) => {
     return next({ ...e, element: paletteFieldKey(palette.fieldNumber) })
   })
 
-  // Escape first closes what is open over the code, the note about a name, the files, the palette then the help; only
-// then the pane.
+  // Escape first closes what is open over the code, the note about a name, the files, the palette, the help, the
+// preview, then the list under the code; only then the pane.
   on('ui.close', async ($, e, next) => {
     if (e.id !== PANE_ID || e.origin.kind !== 'person') {
       return next(e)
@@ -2403,6 +2438,11 @@ export const register: Register = (on, options) => {
     }
     if ((await currentPeek($)) !== null) {
       await update($, isPeekShownAtom, () => false)
+      takeKeyboardBack($)
+      return { value: undefined }
+    }
+    if ((await read($, resultsPanelAtom)) !== null) {
+      await update($, resultsPanelAtom, () => null)
       takeKeyboardBack($)
       return { value: undefined }
     }

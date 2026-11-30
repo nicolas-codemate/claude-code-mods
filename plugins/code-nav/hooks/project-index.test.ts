@@ -21,11 +21,13 @@ function printedBySearch(language: IndexedLanguage, textByPath: Record<string, s
   }
   const pattern = new RegExp(argumentAfter(search.argv, '--regexp'))
   const replacement = argumentAfter(search.argv, '--replace')
-  const extensions = argumentsAfterEvery(search.argv, '--glob').map(glob => glob.replace('*', ''))
+  const globs = argumentsAfterEvery(search.argv, '--glob')
+  const extensions = globs.filter(glob => !glob.startsWith('!')).map(glob => glob.replace('*', ''))
+  const excludedEndings = globs.filter(glob => glob.startsWith('!*')).map(glob => new RegExp(`${glob.slice(2).replaceAll('.', '\\.').replaceAll('*', '[^/]*')}$`))
   const searchedDirectory = search.argv.at(-1) ?? ''
 
   return Object.entries(textByPath)
-    .filter(([path]) => extensions.some(extension => path.endsWith(extension)))
+    .filter(([path]) => extensions.some(extension => path.endsWith(extension)) && !excludedEndings.some(ending => ending.test(path)))
     .flatMap(([path, text]) => {
       const printedLines = text.split('\n').flatMap((lineText, lineIndex) => {
         const match = lineText.match(pattern)
@@ -52,8 +54,8 @@ test('one search per language lists the declarations of the files git tracks, fr
     expect(search.argv.at(-1)).toBe('./')
     expect(() => new RegExp(argumentAfter(search.argv, '--regexp'))).not.toThrow()
   }
-  expect(argumentsAfterEvery(searches[0]?.argv ?? [], '--glob')).toEqual(['*.php'])
-  expect(argumentsAfterEvery(searches[1]?.argv ?? [], '--glob')).toEqual(['*.ts', '*.tsx', '*.mts', '*.cts', '*.js', '*.jsx', '*.mjs', '*.cjs', '*.vue'])
+  expect(argumentsAfterEvery(searches[0]?.argv ?? [], '--glob')).toEqual(['*.php', '!*.min.*'])
+  expect(argumentsAfterEvery(searches[1]?.argv ?? [], '--glob')).toEqual(['*.ts', '*.tsx', '*.mts', '*.cts', '*.js', '*.jsx', '*.mjs', '*.cjs', '*.vue', '!*.min.*'])
 })
 
 test('a PHP class is listed with its constants and its methods, whatever their modifiers', async () => {
@@ -336,6 +338,14 @@ test('a Vue component lists the declarations of its script, nothing of its templ
     'constant emit src/components/OrderList.vue:11',
     'function format src/components/OrderList.vue:12',
     'function onSelect src/components/OrderList.vue:14',
+  ])
+})
+
+test('a minified file is left out of the index, its one-letter names being none a person looks for', async () => {
+  const minifiedLine = Array.from({ length: 50 }, (_, index) => `function f${index}(x){return x}`).join(';')
+
+  expect(declarationsOf('script', { 'public/build/app.min.js': minifiedLine, 'assets/app.js': 'export function startApp() {}' })).toEqual([
+    'function startApp assets/app.js:1',
   ])
 })
 

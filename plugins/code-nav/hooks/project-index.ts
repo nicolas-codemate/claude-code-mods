@@ -7,6 +7,7 @@ import type { ClassLikeKind } from './symbol-names'
 export type IndexedLanguage = NavigatedLanguage
 
 const SEARCHED_DIRECTORY = './'
+const MINIFIED_FILES_GLOB = '!*.min.*'
 
 // The ripgrep invocations that list every declaration of the project: argv is what follows `rg` on the command line,
 // run from the project root. What git ignores is left out, which is what keeps the dependencies out of the index.
@@ -30,6 +31,9 @@ export function declarationSearches(): readonly { language: IndexedLanguage; arg
         '--regexp',
         declarations.pattern,
         ...extensions.flatMap(extension => ['--glob', `*.${extension}`]),
+        // A minified file declares thousands of one-letter names on one line, none a person looks for.
+        '--glob',
+        MINIFIED_FILES_GLOB,
         // Without a directory, ripgrep reads its standard input whenever that is not a terminal.
         SEARCHED_DIRECTORY,
       ],

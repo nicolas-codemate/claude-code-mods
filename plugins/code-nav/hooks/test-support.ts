@@ -125,7 +125,15 @@ export function stubWorld(on: On, textByPath: Record<string, string>): World {
 
     return { value: [...names].map(([name, kind]) => ({ name, kind, size: 1, mtimeMs: 1, isLink: false })) } as never
   })
-  on('fs.stat', async (_, e) => ({ value: { kind: 'file', size: 1, mtimeMs: world.modifiedAtByPath[pathFromRoot(e.path)] ?? 1, isLink: false } }) as never)
+  on('fs.stat', async (_, e) => {
+    const path = pathFromRoot(e.path)
+    const isFolder = Object.keys(world.textByPath).some(knownPath => knownPath.startsWith(`${path}/`))
+    if (!(path in world.textByPath) && !isFolder) {
+      throw new Error(`ENOENT: ${e.path}`)
+    }
+
+    return { value: { kind: isFolder ? 'dir' : 'file', size: 1, mtimeMs: world.modifiedAtByPath[path] ?? 1, isLink: false } } as never
+  })
   on('session.cwd', async () => ({ value: ROOT }) as never)
   on('session.start', async () => ({ cwd: ROOT }) as never)
   on('config.list', async () => ({ value: [] }) as never)

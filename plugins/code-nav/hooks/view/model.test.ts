@@ -31,6 +31,7 @@ const SNAPSHOT: PaneSnapshot = {
   resultsPanel: null,
   peek: null,
   notice: null,
+  unsupportedLanguageName: null,
   inlineNote: null,
   isHelpShown: false,
   isIndexing: false,
@@ -237,7 +238,7 @@ test('the preview scrolls through its file, its place staying marked, and stops 
 })
 
 test('the structure of the file stands in the middle of the code, one steady rectangle, the code dimmed behind it', async () => {
-  const palette = { mode: 'outline' as const, textScope: 'file' as const, query: '', initialQuery: '', selectedIndex: 0, fieldNumber: 1, items: [] }
+  const palette = { mode: 'outline' as const, textScope: 'file' as const, query: '', initialQuery: '', selectedIndex: 0, fieldNumber: 1, items: [], searchedFromLine: 1 }
   const model = buildPaneModel({ ...SNAPSHOT, palette }, { bodyRows: 40, bodyColumns: 120 })
 
   expect(model.isCodeDimmed).toBe(true)

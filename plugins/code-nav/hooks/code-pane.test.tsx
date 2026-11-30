@@ -70,6 +70,40 @@ test('the command opens a file on its line, or the declaration of a name', WHOLE
   await pane.unmount()
 })
 
+test('a file of a language read by its names only says so once, with a link to add the language, until dismissed', WHOLE_MOD_TEST, async ($, on) => {
+  const importerPath = 'tools/import_orders.py'
+  const notesPath = 'docs/notes.md'
+  const world = stubWorld(on, { ...SHOP_FILES, [importerPath]: 'class OrderImporter:\n    def run(self):\n        pass\n', [notesPath]: '# Notes\n' })
+  await startSession($)
+  const languageHintTexts = async (pane: Awaited<ReturnType<typeof mountPane>>) =>
+    (await pane.findAll({ type: 'Text' })).map(element => element.text ?? '').filter(text => text.includes('is read by its names only'))
+
+  await runCodeNav($, importerPath)
+  const pane = await mountPane($)
+  expect(await languageHintTexts(pane)).toEqual([
+    'Python is read by its names only: definitions and usages are looked up by name. Add Python to code-nav ↗',
+  ])
+  await runCodeNav($, ORDER_REPOSITORY)
+  expect(await languageHintTexts(pane)).toEqual([])
+  await runCodeNav($, notesPath)
+  expect(await languageHintTexts(pane)).toEqual([])
+
+  await runCodeNav($, importerPath)
+  await pane.press({ key: 'dismiss-language-hint' })
+  expect(await languageHintTexts(pane)).toEqual([])
+  expect(world.store.get('dismissedLanguageHints')).toEqual(['Python'])
+  await pane.unmount()
+})
+
+test('a path the pane cannot show is told apart: missing, a folder, or not a text file', WHOLE_MOD_TEST, async ($, on) => {
+  stubWorld(on, { ...SHOP_FILES, 'public/logo.png': 'PNG\u0000\u0001\u0002' })
+  await startSession($)
+
+  expect(await runCodeNav($, 'src/Service/Nowhere.php')).toBe('src/Service/Nowhere.php does not exist in the project.')
+  expect(await runCodeNav($, 'src/Service')).toBe('src/Service is a folder: give a file in it.')
+  expect(await runCodeNav($, 'public/logo.png')).toBe('public/logo.png is not a text file.')
+})
+
 test('a click on a name only points at it, the reading staying, and u lists its usages', WHOLE_MOD_TEST, async ($, on) => {
   stubWorld(on, SHOP_FILES)
   await startSession($)
@@ -941,6 +975,29 @@ async function listUnderTheCode(pane: Awaited<ReturnType<typeof mountPane>>): Pr
 
   return { titles, rowCount: (await resultRowTexts(pane)).length, notice: noticeBox === undefined ? null : (noticeBox.text ?? '').replace(/×$/, '') }
 }
+
+test('a text typed letter by letter is searched from where the file was read when the search opened, not from where each letter scrolled it', WHOLE_MOD_TEST, async ($, on) => {
+  const basketPath = 'src/Service/Basket.php'
+  const basketLines = Array.from({ length: 240 }, (_, lineIndex) => ((lineIndex + 1) % 5 === 0 ? `    $cart->addLine(${lineIndex + 1});` : `    $count = ${lineIndex + 1};`))
+  const textByPath = { ...SHOP_FILES, [basketPath]: ['<?php', ...basketLines].join('\n') }
+  stubWorld(on, textByPath)
+  await startSession($)
+  await runCodeNav($, `${basketPath}:170`)
+  const pane = await mountPane($, { bodyRows: 30 })
+  const firstLineReadBeforeSearching = await firstShownLineNumber(pane)
+
+  await pane.press({ key: shortcutButtonKey('searchInFile', 'l') })
+  const fieldKey = await paletteFieldKeyOf(pane)
+  for (const typedText of ['c', 'ca', 'car', 'cart']) {
+    await pane.input({ key: fieldKey, text: typedText, kind: 'change' })
+  }
+  await pane.input({ key: fieldKey, text: 'cart' })
+
+  const firstCartLineFromThere = textByPath[basketPath].split('\n').findIndex((lineText, lineIndex) => lineIndex + 1 >= firstLineReadBeforeSearching && lineText.includes('cart')) + 1
+  expect(firstLineReadBeforeSearching).toBeGreaterThan(100)
+  expect(await markedLineNumber(pane)).toBe(firstCartLineFromThere)
+  await pane.unmount()
+})
 
 test('Enter in the search of the file with nothing typed, or spaces alone, leaves the list of project matches as it was', WHOLE_MOD_TEST, async ($, on) => {
   stubWorld(on, SHOP_FILES)

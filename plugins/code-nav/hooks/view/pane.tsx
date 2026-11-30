@@ -485,10 +485,32 @@ function renderTabStrip(ui: ViewElements, input: PaneInput) {
   )
 }
 
+const ADDING_A_LANGUAGE_GUIDE_URL = 'https://github.com/nicolas-codemate/claude-code-mods/blob/main/plugins/code-nav/docs/adding-a-language.md'
+
+// In the row of the notice, which wins over it: what the pane does with a language it has no analysis for, and how to
+// give it one.
+function renderUnsupportedLanguageHint(ui: ViewElements, input: PaneInput, languageName: string) {
+  const { Box, Button, Link, Text } = ui
+
+  return (
+    <Box key="language-hint-box" flexDirection="row" height={1} flexShrink={0} paddingX={1}>
+      <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+        <Text color={ui.theme.muted} wrap="truncate-end">
+          {`${languageName} is read by its names only: definitions and usages are looked up by name. `}
+          <Link href={ADDING_A_LANGUAGE_GUIDE_URL} label={`Add ${languageName} to code-nav ↗`} />
+        </Text>
+      </Box>
+      {isPaneClickable(input) && (
+        <Button key="dismiss-language-hint" plain dimColor label="×" onPress={() => input.actions.dismissLanguageHint(languageName)} />
+      )}
+    </Box>
+  )
+}
+
 function renderNotice(ui: ViewElements, input: PaneInput) {
   const { Box, Button, Text } = ui
   if (input.model.notice === null) {
-    return null
+    return input.model.unsupportedLanguageName === null ? null : renderUnsupportedLanguageHint(ui, input, input.model.unsupportedLanguageName)
   }
 
   return (
@@ -509,12 +531,13 @@ const IS_PARENT_HINT_SHOWN: Record<ClickHint, boolean> = { definition: false, us
 const PARENTS_HINT_LABEL = ' ↑ parents '
 
 // Above the name the pointer rests on, or under it on the first row where there is no room above: the one place a
-// click goes somewhere, so that a click on the name itself only points at it.
+// click goes somewhere, so that a click on the name itself only points at it. The background keeps the click on the
+// tag: a floating Box without one lets the pointer through to the name of the row it covers.
 function renderClickHint(ui: ViewElements, input: PaneInput, row: CodeRow, navigableColumn: number, clickHint: ClickHint, isFirstRow: boolean) {
   const { Box, Button, Text } = ui
 
   return (
-    <Box position="absolute" top={isFirstRow ? 1 : -1} left={0} display="none" hover={{ display: 'flex' }}>
+    <Box position="absolute" top={isFirstRow ? 1 : -1} left={0} display="none" hover={{ display: 'flex' }} backgroundColor={ui.theme.headerBackground}>
       <Button key={tokenHintKey(row.lineNumber, navigableColumn)} plain label={CLICK_HINT_LABELS[clickHint]} onPress={() => input.actions.activateToken(row.lineNumber, navigableColumn)}>
         <Text color={ui.theme.accent} backgroundColor={ui.theme.headerBackground}>
           {CLICK_HINT_LABELS[clickHint]}

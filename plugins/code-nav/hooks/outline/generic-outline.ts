@@ -239,6 +239,46 @@ function formatOfPath(path: string): OutlineFormat {
   return FORMAT_BY_FILE_NAME[fileName.split('.')[0] ?? ''] ?? 'unknown'
 }
 
+// The programming languages among the formats, by the name a person knows them by; null for a format of text, data or
+// markup, which has no definition to go to.
+const PROGRAMMING_LANGUAGE_NAME_BY_FORMAT: Record<OutlineFormat, string | null> = {
+  python: 'Python',
+  go: 'Go',
+  rust: 'Rust',
+  java: 'Java',
+  csharp: 'C#',
+  kotlin: 'Kotlin',
+  scala: 'Scala',
+  swift: 'Swift',
+  dart: 'Dart',
+  cFamily: 'C and C++',
+  ruby: 'Ruby',
+  elixir: 'Elixir',
+  lua: 'Lua',
+  perl: 'Perl',
+  shell: null,
+  markdown: null,
+  asciidoc: null,
+  yaml: null,
+  ini: null,
+  json: null,
+  css: null,
+  scss: null,
+  sql: null,
+  makefile: null,
+  dockerfile: null,
+  template: null,
+  markup: null,
+  html: null,
+  environment: null,
+  plainText: null,
+  unknown: null,
+}
+
+export function programmingLanguageNameOfPath(path: string): string | null {
+  return PROGRAMMING_LANGUAGE_NAME_BY_FORMAT[formatOfPath(path)]
+}
+
 // The declarations of a file in any language, found line by line by the shapes its format
 // declares them with, ranked by line.
 export function genericSymbolsOfFile(path: string, text: string): SymbolEntry[] {

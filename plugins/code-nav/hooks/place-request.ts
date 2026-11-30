@@ -16,6 +16,12 @@ export function writtenPlaceOf(text: string): WrittenPlace {
   return { path: trimmedText, line: null }
 }
 
+// A name is written with "\\", "::", "->", "#" or ".", never with "/": a text with a folder in it names a file, even
+// one that is not there.
+export function isWrittenAsPath(text: string): boolean {
+  return writtenPlaceOf(text).path.includes('/')
+}
+
 // The path as the project lists it, from its root; null for a place outside the project.
 export function pathFromRoot(root: string, path: string): string | null {
   const rootWithSlash = root.endsWith('/') ? root : `${root}/`

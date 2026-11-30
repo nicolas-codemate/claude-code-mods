@@ -6,7 +6,7 @@ import type { ShortcutAction } from '../keymap'
 import type { Theme } from './theme'
 
 // The elements a view draws with, and the colors of the pane's theme.
-export type ViewElements = Pick<Elements['terminal'], 'Box' | 'Button' | 'Client' | 'Input' | 'Text'> & { theme: Theme }
+export type ViewElements = Pick<Elements['terminal'], 'Box' | 'Button' | 'Client' | 'Input' | 'Link' | 'Text'> & { theme: Theme }
 
 export type PaneActions = {
   runShortcut: (action: ShortcutAction) => Promise<void>
@@ -36,6 +36,7 @@ export type PaneActions = {
   submitFilesFilter: (query: string) => Promise<void>
   openFilesFilterItem: (itemIndex: number) => Promise<void>
   dismissNotice: () => Promise<void>
+  dismissLanguageHint: (languageName: string) => Promise<void>
   dismissInlineNote: () => Promise<void>
   setSelectionAside: () => Promise<void>
   toggleBookmark: (line: number) => Promise<void>

@@ -59,6 +59,8 @@ export type PaneSnapshot = {
   resultsPanel: ResultsPanel | null
   peek: PeekSnapshot | null
   notice: string | null
+  // The programming language of the file shown when code-nav reads it by its names only, until the person dismisses it.
+  unsupportedLanguageName: string | null
   inlineNote: InlineNote | null
   selectedLines: SelectedPlace | null
   scrolledColumns: number
@@ -213,6 +215,7 @@ export type PaneModel = {
   // The declarations holding the line read, outermost first.
   breadcrumb: BreadcrumbStep[]
   notice: string | null
+  unsupportedLanguageName: string | null
   inlineNoteBox: InlineNoteBox | null
   isHelpShown: boolean
   isIndexing: boolean
@@ -513,7 +516,7 @@ function scrolledColumnsKeepingWidestLineInSight(drawnLines: readonly string[], 
 export function buildPaneModel(snapshot: PaneSnapshot, room: PaneRoom): PaneModel {
   const { file } = snapshot
   const lineCount = file?.lines.length ?? 0
-  const noticeRows = snapshot.notice === null ? 0 : NOTICE_ROWS
+  const noticeRows = snapshot.notice === null && snapshot.unsupportedLanguageName === null ? 0 : NOTICE_ROWS
   const resultsRows = resultsRowCount(snapshot.resultsPanel, room.bodyRows)
   const resultsBlockRows = snapshot.resultsPanel === null ? 0 : resultsRows + RESULTS_TITLE_ROWS
   const { sidebarWidth, explorerWidth, tabsMode, explorerMode } = columnWidthsOf(
@@ -634,6 +637,7 @@ export function buildPaneModel(snapshot: PaneSnapshot, room: PaneRoom): PaneMode
             snapshot.resultsPanel.rows.length,
           ),
     notice: snapshot.notice,
+    unsupportedLanguageName: snapshot.unsupportedLanguageName,
     inlineNoteBox: inlineNoteBoxOf(snapshot.inlineNote, file, shownCodeRows, {
       firstLine,
       codeTop: tabStripRows,

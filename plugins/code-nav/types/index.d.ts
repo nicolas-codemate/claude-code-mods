@@ -173,6 +173,9 @@ export type PaletteState = {
   fieldNumber: number
   // The rows found for the text, set in the same write as the text so that one key draws the pane once.
   items: PaletteItem[]
+  // The first line shown when the palette opened: a search in the file lands on its first match from there, however
+  // far the matches of the letters typed before have scrolled the code.
+  searchedFromLine: number
 }
 
 // A line the person marked to come back to, with what it said when marked.
@@ -247,6 +250,7 @@ declare module 'claude-code' {
       // How many columns of the code are scrolled out of sight on the left.
       scrolledColumns: number
       bookmarks: Bookmark[]
+      dismissedLanguageHints: readonly string[]
       isHelpShown: boolean
       isIndexing: boolean
       indexSummary: IndexSummary | null
