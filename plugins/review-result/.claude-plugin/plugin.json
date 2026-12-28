@@ -1,0 +1,20 @@
+{
+  "name": "review-result",
+  "version": "0.1.0",
+  "description": "The outcome of a pull request review at a glance: verdict and comment count above the prompt, and a pane to read each comment, bring back what was set aside and choose what goes to GitHub",
+  "author": {
+    "name": "Nicolas DEMAY",
+    "email": "nicolas@codemate.consulting",
+    "url": "https://codemate.consulting"
+  },
+  "homepage": "https://github.com/nicolas-codemate/claude-code-mods/tree/main/plugins/review-result",
+  "repository": "https://github.com/nicolas-codemate/claude-code-mods",
+  "license": "MIT",
+  "keywords": [
+    "code-review",
+    "pull-request",
+    "github",
+    "mod"
+  ],
+  "types": "./types/index.d.ts"
+}
