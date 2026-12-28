@@ -99,7 +99,7 @@ export function renderPane(ui: ViewElements, input: PaneInput) {
         actions: input.actions,
       })}
       {input.watchBar && renderWatchBar(ui, input.watchBar, input.hotkeyOf, input.actions)}
-      {input.commitBar && renderCommitBar(ui, input.commitBar, input.hotkeyOf, input.actions)}
+      {input.commitBar && renderCommitBar(ui, input.commitBar, input.hotkeyOf, input.bodyColumns, input.actions)}
       {input.errorNotices.map(notice => (
         <Box
           key={`error-notice-${notice.id}`}

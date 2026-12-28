@@ -7,6 +7,7 @@ import {
   fileAnchorPrefixOf,
   newThread,
   overviewAnchorKeyOf,
+  overviewQuestionTarget,
   parseAnchorKey,
   replyContextOf,
   restoredThreads,
@@ -85,4 +86,16 @@ test('an answer told in several messages keeps each message in its own paragraph
   expect(answerWithText('', 'Codes are now normalized.', true)).toBe('Codes are now normalized.')
   expect(answerWithText('Codes are now', ' normalized.', false)).toBe('Codes are now normalized.')
   expect(answerWithText('Next I am adding a test.', 'The comment was right.', true)).toBe('Next I am adding a test.\n\nThe comment was right.')
+})
+
+test('a question on a row of a table carries the header that names its cells', async () => {
+  const target = overviewQuestionTarget({
+    pullRequestHeadline: '#42  Add tax',
+    pullRequestUrl: 'https://github.com/o/r/pull/42',
+    repositoryRoot: '/work/shop',
+    block: '| D1 | Which rate? |',
+    tableHeaderBlock: '| # | Question |\n|---|---|',
+  })
+  expect(target.context).toContain('| # | Question |\n|---|---|\n| D1 | Which rate? |')
+  expect(target.anchorDescription).toContain('"| D1 | Which rate? |"')
 })

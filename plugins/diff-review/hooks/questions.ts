@@ -79,10 +79,13 @@ export function overviewQuestionTarget(input: {
   pullRequestUrl: string
   repositoryRoot: string | null
   block: string
+  // The header of the table the part is a row of.
+  tableHeaderBlock: string | null
 }): QuestionTarget {
   const context = [
     `The person is reviewing pull request ${input.pullRequestHeadline} (${input.pullRequestUrl}) in a review pane, and asks about this part of its description or conversation:`,
     '````markdown',
+    ...(input.tableHeaderBlock === null ? [] : [input.tableHeaderBlock]),
     input.block,
     '````',
     `Repository: ${input.repositoryRoot}. Their question follows. The answer is drawn under that part in the pane: keep it focused on it.`,

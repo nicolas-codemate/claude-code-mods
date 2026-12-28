@@ -28,6 +28,7 @@ export function renderCommitBar(
   ui: ViewElements,
   input: CommitBarInput,
   hotkeyOf: (action: ShortcutAction) => string | undefined,
+  bodyColumns: number,
   actions: ExplorerActions,
 ) {
   const { Box } = ui
@@ -35,7 +36,7 @@ export function renderCommitBar(
   return (
     <Box key="commit-bar" flexDirection="column" flexShrink={0} marginX={1}>
       {renderCommitAction(ui, input, hotkeyOf, actions)}
-      {input.thread && renderThread(ui, input.thread, actions, input.isAnswerPulseLit, 0)}
+      {input.thread && renderThread(ui, input.thread, actions, input.isAnswerPulseLit, bodyColumns - COMMIT_BAR_MARGIN_COLUMNS, 0)}
       {input.isReplyArmed && renderArmedBanner(ui, actions, 0)}
     </Box>
   )

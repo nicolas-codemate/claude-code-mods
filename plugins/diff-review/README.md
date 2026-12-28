@@ -64,7 +64,8 @@ dictated in the prompt. When the commit is made the pane moves to the commits vi
 
 ![The uncommitted changes, a new file](docs/media/uncommitted.png)
 
-**Pull request**: the whole branch against the base the pull request targets, opening on its description. With the
+**Pull request**: the whole branch against the base the pull request targets, opening on its description. Its tables are
+drawn to the pane's width, each row open to a question, and its HTML (`<details>`, `<br>`, links) reads as text. With the
 [talk](../talk) mod loaded, `▶ read aloud` reads the title and description, and `▶` beside a heading or a comment reads that part;
 talk is looked for when the pane opens.
 

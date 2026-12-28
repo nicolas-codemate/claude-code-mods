@@ -37,6 +37,8 @@ export type DiffViewInput = {
   diffOffset: number
   diffSkippedLines: number
   visibleDiffRows: number
+  // The columns inside the pane's border.
+  contentWidth: number
   threads: ReviewThread[]
   // The GitHub review conversations of the shown file, in the PR view.
   gitHubThreads: GitHubReviewThread[]
@@ -104,7 +106,7 @@ function renderThreadOffDiff(ui: ViewElements, thread: ReviewThread, input: Diff
       <Box marginLeft={THREAD_INDENT} marginTop={1} flexShrink={0}>
         <Text color={ui.theme.muted}>{lineNumber ? `Line ${lineNumber} is` : 'Its line is'} no longer in the diff:</Text>
       </Box>
-      {renderThread(ui, thread, input.actions, input.questionState.isAnswerPulseLit)}
+      {renderThread(ui, thread, input.actions, input.questionState.isAnswerPulseLit, input.contentWidth)}
     </Box>
   )
 }
@@ -367,6 +369,7 @@ function renderRowThreads(ui: ViewElements, row: DiffRow, rowIndex: number, file
         .map(thread => renderGitHubThread(ui, thread, gitHubThreadInputOf(input)))}
       {renderThreadsAndQuestion(ui, {
         anchorKey,
+        containerColumns: input.contentWidth,
         threads: input.threads,
         questionState: input.questionState,
         actions: input.actions,
@@ -378,7 +381,12 @@ function renderRowThreads(ui: ViewElements, row: DiffRow, rowIndex: number, file
 }
 
 function gitHubThreadInputOf(input: DiffViewInput) {
-  return { expandedThreadIds: input.expandedGitHubThreadIds, currentThreadId: input.currentThreadId, actions: input.actions }
+  return {
+    expandedThreadIds: input.expandedGitHubThreadIds,
+    currentThreadId: input.currentThreadId,
+    containerColumns: input.contentWidth,
+    actions: input.actions,
+  }
 }
 
 export function renderLineShortcuts(ui: ViewElements, input: DiffViewInput) {

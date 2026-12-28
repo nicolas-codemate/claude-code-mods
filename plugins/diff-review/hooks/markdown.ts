@@ -1,3 +1,5 @@
+import { tableLinesAt } from './tables'
+
 // GitHub names each emoji image after its code points (`unicode/1f68b.png`, `unicode/1f1eb-1f1f7.png`): that file
 // name gives the character. Emoji GitHub draws as an image of its own (`:octocat:`) have none and keep their code.
 export function parseEmojiCharacters(emojisOutput: string): Record<string, string> {
@@ -74,7 +76,7 @@ export function splitListItemIndentation(block: string): { indentation: number; 
   return { indentation, text: block.split('\n').map(line => line.slice(Math.min(indentation, line.search(/\S|$/)))).join('\n') }
 }
 
-// A paragraph, a list item, a fenced code block or a heading each make one block, so a question can point at any of them.
+// A paragraph, a list item, a fenced code block, a heading, a table's header or one of its rows each make one block, so a question can point at any of them.
 export function splitMarkdownBlocks(markdown: string): string[] {
   const blocks: string[] = []
   let currentLines: string[] = []
@@ -85,7 +87,9 @@ export function splitMarkdownBlocks(markdown: string): string[] {
     }
     currentLines = []
   }
-  for (const line of markdown.split('\n')) {
+  const lines = markdown.split('\n')
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index] ?? ''
     if (line.trimStart().startsWith('```')) {
       isInsideFence = !isInsideFence
       currentLines.push(line)
@@ -96,6 +100,13 @@ export function splitMarkdownBlocks(markdown: string): string[] {
     }
     if (isInsideFence) {
       currentLines.push(line)
+      continue
+    }
+    const tableLines = tableLinesAt(lines, index)
+    if (tableLines !== null) {
+      closeBlock()
+      blocks.push(`${tableLines.header}\n${tableLines.delimiter}`, ...tableLines.rows)
+      index = tableLines.endIndex - 1
     } else if (line.trim() === '') {
       closeBlock()
     } else if (/^#{1,6} /.test(line)) {

@@ -2,6 +2,8 @@ import type { DiffRow, GitHubReviewThread, ReviewThread, ReviewView } from '../.
 import { isGitHubThreadOnRow } from '../github-review'
 import { anchorKeyOf, isLastExchangeDone } from '../questions'
 import type { SplitRow } from '../split-rows'
+import type { MarkdownSegment, MarkdownTable } from '../tables'
+import { segmentsOfMarkdown, shownTextOfCell, tableColumnWidths } from '../tables'
 import { isGitHubThreadFolded } from './github-threads'
 import type { QuestionState } from './types'
 
@@ -109,15 +111,35 @@ export function wrappedLineCount(text: string, width: number): number {
 }
 
 // Every source line counts with the room a list marker or a quote bar takes, a heading with the blank line drawn
-// under it, and the whole with one spare line for the spacing the renderer adds between blocks.
+// under it, a table's row with the rule above it, and the whole with one spare line for the spacing the renderer adds
+// between blocks.
 export function markdownLineCount(markdown: string, width: number): number {
   const spareLines = 1
+  const segments = segmentsOfMarkdown(markdown)
 
-  return (
-    markdown
-      .trimEnd()
+  return segments.reduce((height, segment) => height + segmentLineCount(segment, width), 0) + Math.max(0, segments.length - 1) + spareLines
+}
+
+function segmentLineCount(segment: MarkdownSegment, width: number): number {
+  switch (segment.kind) {
+    case 'text':
+      return segment.text
+        .split('\n')
+        .reduce((height, line) => height + wrappedLineCount(`  ${line}`, width) + (/^#{1,6}\s/.test(line) ? 1 : 0), 0)
+    case 'table':
+      return tableLineCount(segment.table, width)
+  }
+}
+
+function tableLineCount(table: MarkdownTable, width: number): number {
+  const columnWidths = tableColumnWidths(table, width)
+  const cellLineCount = (cell: string, columnIndex: number) => {
+    const columnWidth = columnWidths[columnIndex] ?? 1
+    return shownTextOfCell(cell)
       .split('\n')
-      .reduce((height, line) => height + wrappedLineCount(`  ${line}`, width) + (/^#{1,6}\s/.test(line) ? 1 : 0), 0) +
-    spareLines
-  )
+      .reduce((height, line) => height + (line.length <= columnWidth ? 1 : wrappedLineCount(line, Math.floor(columnWidth * WORD_WRAP_LOSS))), 0)
+  }
+  const ruleCount = table.rows.length
+
+  return [table.header, ...table.rows].reduce((height, cells) => height + Math.max(...cells.map(cellLineCount)), ruleCount)
 }

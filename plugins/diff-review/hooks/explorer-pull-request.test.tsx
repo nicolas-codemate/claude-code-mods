@@ -102,6 +102,26 @@ test('a question can be asked on a block of the PR overview', async ($, on) => {
   await pane.unmount()
 })
 
+test('a table of the description is drawn within the pane, and a question can be asked on one of its rows', async ($, on) => {
+  const body = ['<details>', '<summary>Decisions</summary>', '', '| # | Question |', '|---|---|', `| D1 | ${'Which rate? '.repeat(40)}|`, '', '</details>'].join('\n')
+  const world = stubWorld(on, {
+    gh: ghCommand => (ghCommand.startsWith('pr view') ? { exitCode: 0, stdout: JSON.stringify({ ...PULL_REQUEST, body }) } : undefined),
+  })
+  await openExplorer($)
+  const pane = await mountPane($, { bodyColumns: 120 })
+  await pane.press({ key: 'view-pr' })
+  expect(await pane.find({ type: 'Markdown', text: '**Decisions**' })).toBeDefined()
+  expect(await pane.find({ type: 'Markdown', text: 'D1' })).toBeDefined()
+  expect(await pane.find({ type: 'Markdown', text: /\|/ })).toBeUndefined()
+  const rule = await pane.find({ type: 'Text', text: /^─+$/ })
+  expect(rule?.text.length).toBeLessThan(120)
+
+  await pane.press({ key: 'ask-overview-4' })
+  await pane.input({ key: await questionFieldKey(pane), text: 'Why?' })
+  expect(world.submittedPrompts.map(prompt => prompt.text)).toEqual(['Why?'])
+  await pane.unmount()
+})
+
 test('in the PR view the GitHub shortcut opens the pull request, its number a link to it', async ($, on) => {
   const world = stubWorld(on, {
     gh: ghCommand => (ghCommand.startsWith('pr view') ? { exitCode: 0, stdout: JSON.stringify(PULL_REQUEST) } : undefined),

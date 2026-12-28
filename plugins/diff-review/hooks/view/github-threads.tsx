@@ -1,12 +1,13 @@
 import type { GitHubReviewThread } from '../../types'
 import { ADDRESS_GITHUB_THREAD_KEY_PREFIX, ROW_CLICK_TARGET_LENGTH } from '../constants'
 import { imagesAsLinks } from '../markdown'
-import { renderMarkdownWithImages } from './labels'
+import { renderMarkdownWithTables } from './markdown-table'
+import { THREAD_HORIZONTAL_CHROME_WITHOUT_INDENT } from './row-height'
 import type { ExplorerActions, ViewElements } from './types'
 
 const GITHUB_THREAD_INDENT = 16
 
-export type GitHubThreadInput = { expandedThreadIds: string[]; currentThreadId: string | null; actions: ExplorerActions }
+export type GitHubThreadInput = { expandedThreadIds: string[]; currentThreadId: string | null; containerColumns: number; actions: ExplorerActions }
 
 // A resolved conversation folds to one line, as GitHub shows it, until opened or reached with the keyboard.
 export function isGitHubThreadFolded(
@@ -18,6 +19,7 @@ export function isGitHubThreadFolded(
 
 export function renderGitHubThread(ui: ViewElements, thread: GitHubReviewThread, input: GitHubThreadInput) {
   const { Box, Button, Link, Text } = ui
+  const textColumns = input.containerColumns - GITHUB_THREAD_INDENT - THREAD_HORIZONTAL_CHROME_WITHOUT_INDENT
   const firstComment = thread.comments[0]
   const isCurrent = thread.id === input.currentThreadId
   const isFolded = isGitHubThreadFolded(thread, { expandedGitHubThreadIds: input.expandedThreadIds, currentThreadId: input.currentThreadId })
@@ -108,7 +110,7 @@ export function renderGitHubThread(ui: ViewElements, thread: GitHubReviewThread,
             </Text>
             <Text color={ui.theme.muted}> · {comment.createdAt.slice(0, 10)}</Text>
           </Text>
-          {renderMarkdownWithImages(ui, `github-comment-${thread.id}-${commentIndex}`, comment.body, input.actions)}
+          {renderMarkdownWithTables(ui, `github-comment-${thread.id}-${commentIndex}`, comment.body, textColumns, input.actions)}
         </Box>
       ))}
     </Box>
