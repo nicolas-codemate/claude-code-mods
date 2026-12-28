@@ -1,4 +1,5 @@
 import type { ChangedFile, DiffRow, GitHubComment, GitHubReviewThread, PullRequestSummary, ViewedState } from '../types'
+import { htmlAsMarkdown } from './html'
 import { replaceEmojiShortcodes } from './markdown'
 import { gitHubThreadAnchorKeyOf } from './questions'
 
@@ -82,7 +83,7 @@ export function parseReviewThreadsPage(
     }
     const comments: GitHubComment[] = nodesOf(node.comments).map(comment => ({
       author: String((comment.author as { login?: unknown } | null)?.login ?? 'ghost'),
-      body: replaceEmojiShortcodes(String(comment.body ?? ''), emojiCharacterByShortcode),
+      body: htmlAsMarkdown(replaceEmojiShortcodes(String(comment.body ?? ''), emojiCharacterByShortcode)),
       createdAt: String(comment.createdAt ?? ''),
       url: String(comment.url ?? ''),
     }))
@@ -294,7 +295,8 @@ export function buildPullRequestOverview(
   const withEmoji = (text: string) => replaceEmojiShortcodes(text, emojiCharacterByShortcode)
   const author = String((pullRequest.author as { login?: unknown } | null)?.login ?? 'ghost')
   const state = pullRequest.isDraft === true ? 'draft' : String(pullRequest.state ?? '').toLowerCase()
-  const description = withEmoji(String(pullRequest.body ?? '').trim())
+  const drawnText = (text: string) => htmlAsMarkdown(withEmoji(text.trim()))
+  const description = drawnText(String(pullRequest.body ?? ''))
   const conversation = conversationEntriesOf(pullRequest)
   const markdown = [
     `**@${author}** · ${state} · \`${String(pullRequest.baseRefName ?? '?')}\` ← \`${String(pullRequest.headRefName ?? '?')}\``,
@@ -309,7 +311,7 @@ export function buildPullRequestOverview(
       '',
       `**@${entry.author}** · ${entry.createdAt.slice(0, 16).replace('T', ' ')}${entry.reviewState ? ` · ${REVIEW_STATE_LABELS[entry.reviewState] ?? entry.reviewState}` : ''}`,
       '',
-      entry.body.trim() === '' ? '_(no message)_' : withEmoji(entry.body.trim()),
+      drawnText(entry.body) || '_(no message)_',
       '',
       '---',
     ]),

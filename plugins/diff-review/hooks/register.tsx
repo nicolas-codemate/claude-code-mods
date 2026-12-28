@@ -110,6 +110,7 @@ import {
 } from './questions'
 import { anchorKeyOf } from './questions'
 import type { QuestionTarget } from './questions'
+import { tableRowsByBlock } from './tables'
 import { pairRowsSideBySide, splitIndexOfRow } from './split-rows'
 import { isVueFile, withVueLanguages } from './syntax-language'
 import { buildPaneModel } from './view/model'
@@ -1174,16 +1175,19 @@ async function findRowQuestionTarget($: EngineInterface, rowIndex: number): Prom
 
 async function findOverviewQuestionTarget($: EngineInterface, blockIndex: number): Promise<QuestionTarget | null> {
   const pullRequest = await read($, pullRequestAtom)
-  const block = pullRequest ? splitMarkdownBlocks(pullRequest.overviewMarkdown)[blockIndex] : undefined
+  const blocks = pullRequest ? splitMarkdownBlocks(pullRequest.overviewMarkdown) : []
+  const block = blocks[blockIndex]
   if (!pullRequest || block === undefined) {
     return null
   }
+  const tableRow = tableRowsByBlock(blocks).get(blockIndex)
 
   return overviewQuestionTarget({
     pullRequestHeadline: pullRequest.overviewHeadline,
     pullRequestUrl: pullRequest.url,
     repositoryRoot: await read($, repositoryRootAtom),
     block,
+    tableHeaderBlock: tableRow && !tableRow.isHeader ? (blocks[tableRow.headerBlockIndex] ?? null) : null,
   })
 }
 

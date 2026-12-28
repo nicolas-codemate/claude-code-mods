@@ -1,6 +1,8 @@
 import type { ReviewThread } from '../../types'
 import { CANCEL_QUESTION_KEY, DICTATE_QUESTION_KEY, DISMISS_THREAD_KEY_PREFIX, REPLY_INPUT_KEY_PREFIX } from '../constants'
 import { isLastExchangeDone } from '../questions'
+import { renderMarkdownWithTables } from './markdown-table'
+import { THREAD_HORIZONTAL_CHROME_WITHOUT_INDENT } from './row-height'
 import type { ExplorerActions, QuestionState, ViewElements } from './types'
 
 export const THREAD_INDENT = 16
@@ -9,6 +11,8 @@ export function renderThreadsAndQuestion(
   ui: ViewElements,
   input: {
     anchorKey: string
+    // The columns of what the threads are drawn in, their indentation included.
+    containerColumns: number
     threads: ReviewThread[]
     questionState: QuestionState
     actions: ExplorerActions
@@ -23,7 +27,7 @@ export function renderThreadsAndQuestion(
     <Box flexDirection="column" flexShrink={0}>
       {input.threads
         .filter(thread => thread.anchorKey === anchorKey)
-        .map(thread => renderThread(ui, thread, input.actions, questionState.isAnswerPulseLit))}
+        .map(thread => renderThread(ui, thread, input.actions, questionState.isAnswerPulseLit, input.containerColumns))}
       {questionState.anchorWithOpenInput === anchorKey &&
         questionState.isQuestionFieldShown &&
         renderQuestionField(ui, questionState.questionFieldKey, input)}
@@ -32,8 +36,16 @@ export function renderThreadsAndQuestion(
   )
 }
 
-export function renderThread(ui: ViewElements, thread: ReviewThread, actions: ExplorerActions, isAnswerPulseLit: boolean, indent = THREAD_INDENT) {
-  const { Box, Button, Input, Markdown, Text } = ui
+export function renderThread(
+  ui: ViewElements,
+  thread: ReviewThread,
+  actions: ExplorerActions,
+  isAnswerPulseLit: boolean,
+  containerColumns: number,
+  indent = THREAD_INDENT,
+) {
+  const { Box, Button, Input, Text } = ui
+  const textColumns = containerColumns - indent - THREAD_HORIZONTAL_CHROME_WITHOUT_INDENT
 
   return (
     <Box
@@ -72,7 +84,7 @@ export function renderThread(ui: ViewElements, thread: ReviewThread, actions: Ex
           {exchange.answer === '' ? (
             <Text color={ui.theme.muted}>{exchange.status === 'queued' ? 'queued…' : 'Claude is thinking…'}</Text>
           ) : (
-            <Markdown text={exchange.answer} />
+            renderMarkdownWithTables(ui, `answer-${thread.id}-${exchangeIndex}`, exchange.answer, textColumns, actions)
           )}
         </Box>
       ))}
