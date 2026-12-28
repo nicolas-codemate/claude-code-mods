@@ -23,6 +23,11 @@
       "name": "code-nav",
       "source": "./plugins/code-nav",
       "description": "Read-only code navigation pane: fuzzy file and symbol search, go to definition, usages and implementations with a click, driven by you or by Claude"
+    },
+    {
+      "name": "review-result",
+      "source": "./plugins/review-result",
+      "description": "The outcome of a pull request review at a glance: verdict and comment count above the prompt, and a pane to read each comment, bring back what was set aside and choose what goes to GitHub"
     }
   ]
 }
